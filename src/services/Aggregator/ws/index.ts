@@ -351,6 +351,25 @@ class AggregatorWS {
 
   unsubscribe(subscription: keyof typeof UnsubscriptionType | string, details?: string) {
     const newestSubId = this.getNewestSubscriptionId(subscription);
+    const addressSubscriptions = this.subscriptions[SubscriptionType.ADDRESS_UPDATES_SUBSCRIBE];
+    const addressSubscription = addressSubscriptions?.[newestSubId];
+    if (addressSubscription || newestSubId.includes('0x')) {
+      // The server's address-update cancellation uses the wallet address, not the client UUID.
+      const address = addressSubscription?.payload ?? newestSubId;
+      // Cancel every local registration for this address before sending so reconnect cannot revive it.
+      for (const [id, entry] of Object.entries(addressSubscriptions ?? {})) {
+        if (entry?.payload === address && addressSubscriptions) {
+          delete addressSubscriptions[id];
+        }
+      }
+      this.send({
+        T: UNSUBSCRIBE,
+        S: address,
+        ...(details !== undefined) && { d: details },
+      });
+      return;
+    }
+
     this.send({
       T: UNSUBSCRIBE,
       S: newestSubId,
@@ -362,16 +381,7 @@ class AggregatorWS {
       return isSpotPairName;
     }
 
-    if (newestSubId.includes('0x')) { // is wallet address (ADDRESS_UPDATE)
-      const auSubscriptions = this.subscriptions[SubscriptionType.ADDRESS_UPDATES_SUBSCRIBE];
-      if (auSubscriptions) {
-        const targetAuSub = Object.entries(auSubscriptions).find(([, value]) => value?.payload === newestSubId);
-        if (targetAuSub) {
-          const [key] = targetAuSub;
-          delete this.subscriptions[SubscriptionType.ADDRESS_UPDATES_SUBSCRIBE]?.[key];
-        }
-      }
-    } else if (uuidValidate(newestSubId)) {
+    if (uuidValidate(newestSubId)) {
       // is swap info subscription (contains hyphen)
       delete this.subscriptions[SubscriptionType.SWAP_SUBSCRIBE]?.[newestSubId];
       delete this.subscriptions[SubscriptionType.ASSET_PAIR_CONFIG_UPDATES_SUBSCRIBE]?.[newestSubId];
