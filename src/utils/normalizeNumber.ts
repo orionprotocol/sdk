@@ -20,6 +20,6 @@ export default function normalizeNumber(
     inputBN
       .multipliedBy(new BigNumber(10).pow(decimals))
       .integerValue(roundingMode)
-      .toString()
+      .toFixed(0)
   );
 }
