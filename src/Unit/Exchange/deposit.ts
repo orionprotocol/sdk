@@ -10,6 +10,7 @@ import {
 import { denormalizeNumber, normalizeNumber } from '../../utils/index.js';
 import getNativeCryptocurrencyName from '../../utils/getNativeCryptocurrencyName.js';
 import { simpleFetch } from 'simple-typed-fetch';
+import broadcastAndConfirmTransaction from './broadcastAndConfirmTransaction.js';
 
 export type DepositParams = {
   asset: string
@@ -116,19 +117,5 @@ export default async function deposit({
   unsignedTx.nonce = nonce;
 
   const signedTx = await signer.signTransaction(unsignedTx);
-  try {
-    const txResponse = await provider.broadcastTransaction(signedTx);
-    console.log(`Deposit tx sent: ${txResponse.hash}. Waiting for confirmation...`);
-    const txReceipt = await txResponse.wait();
-    if (txReceipt?.status !== undefined) {
-      console.log('Deposit tx confirmed');
-    } else {
-      console.log('Deposit tx failed');
-    }
-  } catch (e) {
-    if (!(e instanceof Error)) throw new Error('e is not an Error');
-    console.error(`Deposit tx failed: ${e.message}`, {
-      unsignedTx,
-    });
-  }
+  await broadcastAndConfirmTransaction(provider, signedTx, 'Deposit');
 }
