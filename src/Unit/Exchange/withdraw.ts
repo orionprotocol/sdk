@@ -10,6 +10,7 @@ import {
 import { denormalizeNumber, normalizeNumber } from '../../utils/index.js';
 import getNativeCryptocurrencyName from '../../utils/getNativeCryptocurrencyName.js';
 import { simpleFetch } from 'simple-typed-fetch';
+import broadcastAndConfirmTransaction from './broadcastAndConfirmTransaction.js';
 
 export type WithdrawParams = {
   asset: string
@@ -107,19 +108,5 @@ export default async function withdraw({
   unsignedTx.nonce = nonce;
 
   const signedTx = await signer.signTransaction(unsignedTx);
-  const txResponse = await provider.broadcastTransaction(signedTx);
-  console.log(`Withdraw tx sent: ${txResponse.hash}. Waiting for confirmation...`);
-  try {
-    const txReceipt = await txResponse.wait();
-    if (txReceipt?.status !== undefined) {
-      console.log('Withdraw tx confirmed');
-    } else {
-      console.log('Withdraw tx failed');
-    }
-  } catch (e) {
-    if (!(e instanceof Error)) throw new Error('e is not an Error');
-    console.error(`Deposit tx failed: ${e.message}`, {
-      unsignedTx,
-    });
-  }
+  await broadcastAndConfirmTransaction(provider, signedTx, 'Withdraw');
 }
